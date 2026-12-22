@@ -2,7 +2,7 @@
   "expo": {
     "name": "知乎",
     "slug": "ZhihuMinusMinus",
-    "version": "0.10.3",
+    "version": "0.10.4",
     "orientation": "default",
     "icon": "./src/assets/images/icon.png",
     "scheme": "zhihu--",
@@ -19,7 +19,7 @@
       }
     },
     "android": {
-      "versionCode": 1003,
+      "versionCode": 1004,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./src/assets/images/android-icon-foreground.png",
