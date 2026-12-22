@@ -1,0 +1,139 @@
+name: Build & Release Fork
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: Build only or create Release
+        required: true
+        default: build
+        type: choice
+        options:
+          - build
+          - release
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: 24.x
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prebuild (Android)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Patch nav-bar contrast fix (enforceNavigationBarContrast=false)
+        run: |
+          # Android 15+ 默认强制导航栏对比度遮罩（enforceNavigationBarContrast=true），
+          # 在暗色内容上绘制深色遮挡层，导致底部悬浮栏下方出现遮挡条。
+          # Expo prebuild 生成 values/styles.xml 与 values-night/styles.xml，两份都要 patch。
+          python3 - <<'EOF'
+          import glob, sys
+
+          files = sorted(glob.glob('android/app/src/main/res/values*/styles.xml'))
+          files += [f for f in sorted(glob.glob('android/app/src/main/res/values*/themes.xml')) if f not in files]
+          if not files:
+              sys.exit('No styles.xml/themes.xml found under android/app/src/main/res')
+
+          item = '    <item name="android:enforceNavigationBarContrast">false</item>\n'
+          for path in files:
+              with open(path, encoding='utf-8') as fh:
+                  content = fh.read()
+              if 'enforceNavigationBarContrast' in content:
+                  print(f'{path}: already patched, skip')
+                  continue
+              idx = content.find('</style>')
+              if idx < 0:
+                  sys.exit(f'{path}: no <style> block found')
+              patched = content[:idx] + item + content[idx:]
+              with open(path, 'w', encoding='utf-8') as fh:
+                  fh.write(patched)
+              print(f'{path}: patched (item inserted into first style block)')
+          EOF
+
+          echo '--- verification ---'
+          grep -rn 'enforceNavigationBarContrast' android/app/src/main/res/ || {
+            echo 'Patch failed: attribute not found'; exit 1;
+          }
+
+      - name: Setup Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > android/app/keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${{ secrets.STORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=app/keystore.jks
+          EOF
+          echo 'keystore written:'
+          ls -la android/app/keystore.jks
+
+      - name: Build APK
+        env:
+          STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS_V: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -e
+          cd android
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/keystore.jks" \
+            -Pandroid.injected.signing.store.password="$STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS_V" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS" \
+            --no-daemon
+
+      - name: Locate APKs
+        id: apk_path
+        run: |
+          set -e
+          mkdir -p dist
+          COUNT=0
+          for APK in $(find android/app/build/outputs/apk/release -name '*-release.apk' | sort); do
+            cp "$APK" dist/
+            COUNT=$((COUNT+1))
+            echo "collected: $APK"
+          done
+          if [ "$COUNT" -eq 0 ]; then
+            echo 'No release APK produced'; exit 1;
+          fi
+          ls -la dist/
+
+      - name: Create Release
+        if: inputs.build_mode == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APP_VERSION=$(node -p "require('./package.json').version")
+          TAG="v${APP_VERSION}"
+          echo "Creating release $TAG with $(ls dist/*.apk | wc -l) APK(s)"
+          gh release create "$TAG" dist/*.apk \
+            --title "zhihu-minus-minus $TAG (fork)" \
+            --notes "Fork release with nav-bar contrast fix: android:enforceNavigationBarContrast=false (Android 15+ 底部导航栏遮挡修复)。签名与上游不同，需卸载官方版后安装。"
