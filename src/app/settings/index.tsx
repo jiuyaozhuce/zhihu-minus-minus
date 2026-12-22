@@ -93,7 +93,7 @@ const SEARCH_ENTRIES: ReadonlyArray<SearchEntry> = [
     keywords: '日志 报错 错误 闪退 崩溃 诊断 复制 反馈 log crash debug',
   },
   {
-    label: '关于 知乎--',
+    label: '关于 知乎',
     description: '版本、更新、反馈、项目与开源许可',
     icon: 'information-circle-outline',
     href: '/about',
@@ -310,7 +310,7 @@ export default function SettingsScreen() {
               />
               <SettingsRouteRow
                 icon="information-circle-outline"
-                label="关于 知乎--"
+                label="关于 知乎"
                 description="版本、更新、反馈与开源信息"
                 onPress={() => router.push('/about' as Href)}
               />

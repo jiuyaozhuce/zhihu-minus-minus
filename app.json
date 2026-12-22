@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "知乎--",
+    "name": "知乎",
     "slug": "ZhihuMinusMinus",
     "version": "0.10.3",
     "orientation": "default",
@@ -271,7 +271,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "允许知乎--访问你的照片，以便在评论和正文中上传图片。"
+          "photosPermission": "允许知乎访问你的照片，以便在评论和正文中上传图片。"
         }
       ],
       [

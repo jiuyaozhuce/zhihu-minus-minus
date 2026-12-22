@@ -92,9 +92,9 @@ export default function AboutScreen() {
           <Image
             source={require('@/assets/images/icon.png')}
             style={styles.logo}
-            accessibilityLabel="知乎-- 应用图标"
+            accessibilityLabel="知乎 应用图标"
           />
-          <Text style={styles.appName}>知乎--</Text>
+          <Text style={styles.appName}>知乎</Text>
           <Text type="secondary" style={styles.tagline}>
             一款轻量、纯净、专注阅读的第三方知乎客户端
           </Text>
