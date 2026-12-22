@@ -99,6 +99,10 @@ jobs:
           STORE_PASS: ${{ secrets.STORE_PASSWORD }}
           KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS_V: ${{ secrets.KEY_ALIAS }}
+          # 关闭 Sentry 自动上传：fork 无上游 SENTRY_AUTH_TOKEN，否则 release 构建的
+          # <bundle>_SentryUpload_<variant> 任务会因 "Auth token is required" 失败。
+          # Sentry 官方 sentry.gradle.kts 内置该开关（onlyIf 读 SENTRY_DISABLE_AUTO_UPLOAD）。
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
         run: |
           set -e
           cd android
