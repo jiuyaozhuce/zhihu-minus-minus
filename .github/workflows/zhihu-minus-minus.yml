@@ -39,8 +39,8 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: "temurin"
+          java-version: "17"
 
       - name: Prebuild (Android)
         run: npx expo prebuild --platform android --no-install
